@@ -1,0 +1,16 @@
+{
+  "name": "nia-child-health",
+  "version": "0.1.0",
+  "description": "Open-source, offline-capable children's-health engine: WHO IMCI under-5 triage, MUAC malnutrition screening, Kenya KEPI immunization status, and climate-health early warning. Powers M-Kliniki's Nia for safe point-of-care decision support.",
+  "license": "MIT",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node test/run.js"
+  },
+  "keywords": [
+    "child-health", "imci", "muac", "immunization", "climate-health",
+    "offline-first", "point-of-care", "kenya", "unicef", "decision-support"
+  ],
+  "author": "Urban Tech for Hope Ltd (M-Kliniki)",
+  "private": false
+}
