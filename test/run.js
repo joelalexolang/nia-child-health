@@ -55,6 +55,22 @@ check('flood -> routing note', !!r.climate.routing);
 r = assessChild({ ageMonths: 24, muacMm: 132, symptoms: {} });
 check('healthy -> GREEN', r.level === 'GREEN' && r.referral === false);
 
+// 11) Young infant (< 2 months): fever or fast breathing is always urgent
+r = assessChild({ ageMonths: 1, symptoms: { feverDays: 1 } });
+check('1 month with fever -> RED', r.level === 'RED' && r.referral === true);
+r = assessChild({ ageMonths: 1, symptoms: { breathsPerMin: 64 } });
+check('1 month breathing 64 -> RED', r.level === 'RED' && !r.triage.classifications.some((c) => c.level === 'GREEN'));
+r = assessChild({ ageMonths: 1, symptoms: { breathsPerMin: 45 } });
+check('1 month breathing 45 -> not urgent', r.level === 'GREEN');
+
+// 12) Missing age must never turn fast breathing into reassurance
+r = assessChild({ symptoms: { breathsPerMin: 80 } });
+check('age unknown, breathing 80 -> RED', r.level === 'RED');
+r = assessChild({ symptoms: { breathsPerMin: 45 } });
+check('age unknown, breathing 45 -> YELLOW', r.level === 'YELLOW');
+r = assessChild({ ageMonths: 6, symptoms: { fever: true } });
+check('"fever" is understood -> YELLOW', r.level === 'YELLOW');
+
 console.log('\nDemo output (SAM + heat case):');
 console.log(assessChild({ ageMonths: 16, muacMm: 112, symptoms: { diarrhoeaDays: 3, sunkenEyes: true, drinksEagerly: true, restless: true }, climate: { heatIndexC: 38, drought: true }, dob: '2025-01-10', today: '2026-06-26', immunizationsGiven: ['BCG','OPV0'] }).summary);
 

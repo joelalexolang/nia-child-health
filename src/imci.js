@@ -38,6 +38,10 @@ function assessIMCI({ ageMonths = null, symptoms = {} } = {}) {
   const classifications = [];
   const dangerSigns = [];
   let level = GREEN;
+  // Age may arrive as text or be missing or nonsense. Only a real number counts.
+  const age = ageMonths === null || ageMonths === '' || !(Number(ageMonths) >= 0) ? null : Number(ageMonths);
+  const youngInfant = age !== null && age < 2;
+  const hasFever = s.feverDays != null || !!s.feverNow || !!s.fever;
   const add = (name, lvl, advice) => { classifications.push({ name, level: lvl, advice }); level = worse(level, lvl); };
 
   // ---- General danger signs (any one → very severe disease, URGENT) ----
@@ -51,17 +55,30 @@ function assessIMCI({ ageMonths = null, symptoms = {} } = {}) {
       'This child has a danger sign and needs urgent care NOW. Go to the nearest health facility or hospital immediately; if very ill, call an ambulance. Keep the child warm and, if breastfeeding and able, keep feeding.');
   }
 
+  // ---- Young infant (under 2 months): the IMCI young-infant chart is stricter ----
+  const infantBreathing = youngInfant && (s.chestIndrawing || s.stridorCalm || Number(s.breathsPerMin) >= fastBreathingCutoff(age));
+  if (youngInfant && (hasFever || infantBreathing)) {
+    add('Possible serious infection in a baby under 2 months', RED,
+      'Fever or fast or hard breathing in a baby under 2 months is an emergency. Go to a health facility NOW. Keep the baby warm and keep breastfeeding on the way.');
+  }
+
   // ---- Cough or difficult breathing ----
   if (s.coughDays != null || s.breathsPerMin != null || s.chestIndrawing || s.stridorCalm) {
     if (s.chestIndrawing || s.stridorCalm) {
       add('Severe pneumonia or very severe disease', RED,
         'Fast or hard breathing with the chest pulling in is dangerous. Seek urgent care at a facility now.');
-    } else if (s.breathsPerMin != null && ageMonths != null && s.breathsPerMin >= fastBreathingCutoff(ageMonths)) {
+    } else if (age === null && Number(s.breathsPerMin) >= 60) {
+      add('Very fast breathing (age not given)', RED,
+        'This breathing is very fast for a child of any age. Seek urgent care at a facility now.');
+    } else if (age === null && Number(s.breathsPerMin) >= 40) {
+      add('Possibly fast breathing (age needed)', YELLOW,
+        'Whether this breathing is too fast depends on age. Have the child seen at a facility today.');
+    } else if (s.breathsPerMin != null && age !== null && !youngInfant && s.breathsPerMin >= fastBreathingCutoff(age)) {
       add('Pneumonia (fast breathing)', YELLOW,
         'Breathing is faster than normal for the age. The child should be seen and started on the right antibiotic at a facility today.');
     } else if (s.coughDays != null && s.coughDays >= 14) {
       add('Cough 14 days or more', YELLOW, 'A long cough needs assessment (including for TB). Please attend a facility.');
-    } else if (s.coughDays != null || s.breathsPerMin != null) {
+    } else if (!infantBreathing && (s.coughDays != null || s.breathsPerMin != null)) {
       add('Cough or cold (no pneumonia)', GREEN,
         'Soothe the throat, offer fluids and feeds, and keep the child comfortable. Return if breathing becomes fast or difficult, or the child cannot drink.');
     }
@@ -84,7 +101,7 @@ function assessIMCI({ ageMonths = null, symptoms = {} } = {}) {
   }
 
   // ---- Fever (assume malaria-risk area in Kenya unless told otherwise) ----
-  if (s.feverDays != null || s.feverNow) {
+  if (hasFever && !youngInfant) {
     if (s.stiffNeck || dangerSigns.length) {
       add('Very severe febrile disease', RED, 'Fever with a danger sign or a stiff neck is an emergency. Seek urgent care now.');
     } else if (s.feverDays != null && s.feverDays >= 7) {
